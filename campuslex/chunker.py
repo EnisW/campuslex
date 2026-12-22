@@ -1,8 +1,8 @@
-"""Yönetmelik metnini aranabilir parçalara böler.
+"""Splits regulation text into searchable chunks.
 
-Yönetmelikler "MADDE 5 - ..." biçiminde yazılır ve her madde tek bir konuyu
-anlatır. Bu yüzden metin önce maddelerden bölünür; yalnızca uzun maddeler
-örtüşen küçük pencerelere ayrılır.
+Turkish regulations are written as "MADDE 5 - ..." (Article 5), and each article
+covers one topic. Text is therefore split at article boundaries first. Only long
+articles are divided further, into overlapping windows.
 """
 
 import re
@@ -10,7 +10,7 @@ from bisect import bisect_right
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from asistan.loader import Page
+from campuslex.loader import Page
 
 ARTICLE = re.compile(
     r"^(?:(?:GEÇİCİ|Geçici|EK|Ek) )?(?:MADDE|Madde) \d+(?=\s*[-–—.:(])", re.MULTILINE
@@ -22,12 +22,12 @@ class Chunk:
     text: str
     page_start: int
     page_end: int
-    article: str  # örneğin "MADDE 5"; madde dışındaki metinde boş
+    article: str  # e.g. "MADDE 5"; empty for text outside any article
 
 
 def chunk_pages(pages: list[Page], max_chars: int = 900, overlap: int = 150) -> list[Chunk]:
     if not 0 <= overlap < max_chars / 2:
-        raise ValueError("overlap, max_chars değerinin yarısından küçük olmalı.")
+        raise ValueError("overlap must be less than half of max_chars.")
 
     full, page_offsets = "", []
     for page in pages:
@@ -57,7 +57,7 @@ def chunk_pages(pages: list[Page], max_chars: int = 900, overlap: int = 150) -> 
 
 
 def _heading_start(full: str, article_start: int) -> int:
-    """Madde başlığı bir üst satırdaysa ("Staj süresi") onu da maddeye katar."""
+    """Includes the title line above an article, such as "Staj süresi"."""
     line_start = full.rfind("\n", 0, max(article_start - 1, 0)) + 1
     line = full[line_start:article_start].strip()
     is_heading = 0 < len(line) <= 80 and line[-1] not in ".;:," and not ARTICLE.match(line)
@@ -70,7 +70,7 @@ def _windows(
     while True:
         end = min(start + max_chars, stop)
         if end < stop:
-            # Mümkünse cümle sonunda, değilse boşlukta kes.
+            # Cut at the end of a sentence if possible, otherwise at whitespace.
             middle = start + max_chars // 2
             cut = max(full.rfind(". ", middle, end), full.rfind(".\n", middle, end))
             if cut == -1:
@@ -80,7 +80,7 @@ def _windows(
         yield start, end
         if end >= stop:
             return
-        # Önceki pencerenin sonunu tekrar et, ama kelimenin ortasından başlama.
+        # Repeat the end of the previous window, but never start mid-word.
         start = end - overlap
         while start < end and not full[start - 1].isspace():
             start += 1

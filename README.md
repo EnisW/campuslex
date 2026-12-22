@@ -1,92 +1,108 @@
-# Yönetmelik Asistanı
+# CampusLex
 
-Üniversite yönetmeliklerini PDF olarak yükleyip Türkçe soru sorabildiğin, cevabı kaynak madde ve sayfa numarasıyla veren bir asistan. Modeller [Microsoft Foundry Local](https://github.com/microsoft/Foundry-Local) ile kendi bilgisayarında çalışır, belgeler dışarı gönderilmez.
+**Ask your university's rulebook a question. Get the answer with the exact article and page.**
 
-> **In English:** A local RAG assistant for Turkish university regulations. It splits PDFs by legal article, retrieves relevant passages with embeddings, and answers with article and page citations. Built with Python, Foundry Local, SQLite and Streamlit.
+CampusLex is a local-first RAG assistant for Turkish university regulations. Upload the PDFs, ask in Turkish, and check every answer against the article it came from. Both models run on your own machine through [Microsoft Foundry Local](https://github.com/microsoft/Foundry-Local), so documents and questions are not sent to a cloud AI service.
 
-![Uygulama, staj süresi sorusunu MADDE 4'ü kaynak göstererek yanıtlıyor](docs/ekran.jpg)
+![CampusLex answers a question about internship length and cites MADDE 4](docs/screenshot.jpg)
 
-## Neden?
+*"How many working days must an internship last?" → "At least 40 working days", with MADDE 4 (Article 4) as the first source.*
 
-"Staj en az kaç gün?" gibi basit bir sorunun cevabı çoğu zaman onlarca sayfalık bir PDF'in içindedir. Genel amaçlı bir sohbet botu ise üniversitenin kuralını bilmeden tahmin yürütebilir. Bu proje cevabı yalnızca yüklenen belgede arar, bulamazsa bunu söylemeye çalışır.
+## Why
 
-## Nasıl çalışır?
+The answer to "how long must my internship be?" is usually buried in a long PDF. A general chatbot does not know your university's rules and may guess. CampusLex searches only the documents you upload, shows its sources, and is designed to say so when the answer is not there.
+
+## How it works
 
 ```mermaid
 flowchart LR
-    PDF --> M[Maddelere bölme] --> E1[Embedding] --> DB[(SQLite)]
-    Soru --> E2[Embedding] --> A[Benzerlik araması]
-    DB --> A --> LLM[Yerel dil modeli] --> C[Cevap ve kaynaklar]
+    subgraph Indexing
+        PDF --> S[Split by legal article] --> E1[Embed] --> DB[(SQLite)]
+    end
+    subgraph Answering
+        Q[Question] --> E2[Embed] --> R[Cosine search, top 4] --> T{Score above threshold?}
+        T -- no --> N[Not found]
+        T -- yes --> L[Local LLM] --> A[Answer with sources]
+    end
+    DB --> R
 ```
 
-1. **Bölme:** Metin `MADDE` sınırlarından bölünür. Uzun maddeler örtüşen pencerelere ayrılır.
-2. **Saklama:** Her parçanın embedding'i, sayfa ve madde bilgisiyle SQLite'a yazılır.
-3. **Arama:** Soruya kosinüs benzerliğiyle en yakın 4 parça seçilir. Benzerlik eşiğin altındaysa model hiç çağrılmaz.
-4. **Yanıt:** Model yalnızca bu parçalara dayanarak cevap verir.
+| Module | Responsibility |
+|---|---|
+| `campuslex/loader.py` | Extracts and cleans PDF text page by page |
+| `campuslex/chunker.py` | Splits text at `MADDE n` (article) boundaries and tracks page numbers |
+| `campuslex/store.py` | Stores chunks and vectors in SQLite, runs similarity search |
+| `campuslex/models.py` | Runs the embedding and chat models with Foundry Local |
+| `campuslex/rag.py` | Connects retrieval, refusal and answer generation |
+| `app.py` | Streamlit interface |
 
-## Kurulum
+## Results
 
-Python 3.11 - 3.14 gerekir. 16 GB RAM ve RTX 3060 ekran kartlı bir Windows bilgisayarda denendi. Uygun ekran kartı varsa WebGPU kullanılır, yoksa modeller işlemcide daha yavaş çalışır.
+Measured on the fictional regulation in `examples/` with 12 questions: 9 answerable, 3 not.
+
+| Chat model | Expected answers | Time per question |
+|---|---|---|
+| `qwen2.5-1.5b` | 5/12 | 10.4 s |
+| `qwen2.5-7b` (default) | **11/12** | 2.5 s |
+
+- Retrieval ranked the correct article first for 7 of 9 answerable questions and in the top 4 for all 9.
+- The 7B model's one miss was the appeals question: it reported no answer, although retrieval had placed the right article in the top 4.
+- Chunk sizes of 300, 900 and 1800 characters scored the same, because the sample articles are already short.
+
+This is a small test, and the similarity threshold was chosen on the same questions. It does not predict accuracy on real regulations.
+
+## Getting started
+
+Requires Python 3.11 to 3.14. Tested on Windows with 16 GB RAM and an RTX 3060. A supported GPU is used through WebGPU; otherwise the models run more slowly on the CPU.
 
 ```bash
+git clone https://github.com/EnisW/campuslex.git
+cd campuslex
 python -m venv .venv
 .venv\Scripts\activate          # macOS / Linux: source .venv/bin/activate
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-İlk açılışta modeller indirilir ve sonraki açılışlar için saklanır. Denemek için `examples/ornek_yonerge.pdf` dosyasını yükleyebilirsin (kurgusal bir yönergedir).
+The first launch downloads several gigabytes of models and caches them. To try the app, upload `examples/ornek_yonerge.pdf`.
 
-### Farklı model kullanma
+The interface is in Turkish, like the documents and students it is built for.
 
-`python -m asistan.models` kullanılabilir modelleri listeler. Seçim ortam değişkenleriyle yapılır:
+### Choosing other models
 
-| Değişken | Varsayılan |
+`python -m campuslex.models` lists the available models. Set these environment variables to switch:
+
+| Variable | Default |
 |---|---|
 | `CHAT_MODEL` | `qwen2.5-7b` |
 | `EMBEDDING_MODEL` | `qwen3-embedding-0.6b` |
 
-Embedding modelini değiştirirsen `data/` klasörünü silip belgeleri yeniden ekle.
+After changing the embedding model, delete the `data/` folder and add your documents again.
 
-## Test ve ölçüm
+## Tests and evaluation
 
 ```bash
 pip install -r requirements-dev.txt
-pytest
-python evaluate.py
+pytest                                               # uses a fake model, no downloads
+python evaluate.py                                   # retrieval quality by chunk size
+python compare_models.py qwen2.5-1.5b qwen2.5-7b     # answer quality by chat model
 ```
 
-`pytest` sahte bir modelle çalışır, indirme gerektirmez. `evaluate.py` gerçek embedding modeliyle farklı parça boyutlarını karşılaştırır: doğru madde kaç soruda ilk sırada, kaçında ilk 4'te geliyor? Kendi belgen için: `python evaluate.py belge.pdf sorular.json`
+To measure retrieval on your own document: `python evaluate.py document.pdf questions.json`
 
-`python compare_models.py MODEL [MODEL ...]` ise sohbet modellerini aynı sorularla dener: beklenen bilgi cevapta geçiyor mu, cevabı olmayan soruda model bunu söylüyor mu?
+## Design decisions
 
-### Sonuçlar
+- **Split by article, not by length.** Fixed-size chunks can mix two unrelated rules. Article boundaries keep each rule intact and make citations precise. Only long articles are split further, with overlap.
+- **Refuse before generating.** If no chunk passes the similarity threshold, the chat model is never called.
+- **SQLite and NumPy instead of a vector database.** Scanning every vector is fast enough for a few hundred pages and needs no extra service.
+- **A fresh session for every question.** Earlier answers cannot influence new ones. The trade-off is that follow-ups such as "what about the second one?" are not supported.
 
-`examples/` içindeki kurgusal yönerge ve 12 soruyla (9'unun cevabı belgede var, 3'ünün yok) ölçüldü:
+## Limitations
 
-| Sohbet modeli | Beklenen cevap | Soru başına süre |
-|---|---|---|
-| `qwen2.5-1.5b` | 5/12 | 10,4 sn |
-| `qwen2.5-7b` | **11/12** | 2,5 sn |
+- Scanned PDFs are not supported, as there is no OCR.
+- The model can still be wrong. Read the cited article before making an important decision.
+- The similarity threshold should be checked with `evaluate.py` on your own documents.
 
-- Arama, cevabı olan 9 sorunun 7'sinde doğru maddeyi ilk sırada, hepsinde ilk 4'te getirdi.
-- 7B model, itiraz süreci sorusunda (MADDE 10) cevabı bulamadı.
-- Üç parça boyutu (300, 900, 1800) aynı sonucu verdi, çünkü örnekteki maddeler zaten kısa.
+## Development note
 
-Bu küçük bir ölçümdür, eşik de aynı sorularla seçilmiştir. Gerçek yönetmeliklerdeki başarıyı göstermez.
-
-## Tasarım kararları
-
-- **Madde bazlı bölme:** Sabit uzunlukta bölmek iki farklı kuralı aynı parçada karıştırabilir. Madde sınırı, kaynağı da net gösterir.
-- **SQLite ve NumPy:** Birkaç yüz sayfalık belgede tüm vektörleri taramak yeterlidir, ayrı bir vektör veritabanı gerekmez.
-- **Her soruda yeni oturum:** Önceki cevaplar yeni cevabı etkilemez. Karşılığında "peki ya ikincisi?" gibi takip soruları desteklenmez.
-
-## Sınırlar
-
-- Taranmış (resim) PDF'ler okunmaz, OCR yoktur.
-- Küçük modeller hata yapabilir. Önemli kararlarda kaynak madde okunmalıdır.
-- Benzerlik eşiği (`min_score`), 12 soruluk örnek ölçüme göre seçildi. Kendi belgelerinde `evaluate.py` ile kontrol edilmelidir.
-
-## Geliştirme notu
-
-Proje, yapay zekâ destekli kodlama araçlarıyla geliştirildi.
+Built with the help of AI coding tools.

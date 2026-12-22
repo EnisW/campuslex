@@ -1,4 +1,4 @@
-from asistan.rag import NOT_FOUND
+from campuslex.rag import NOT_FOUND
 from compare_models import is_correct
 
 

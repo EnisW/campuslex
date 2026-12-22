@@ -1,4 +1,4 @@
-"""Testlerde gerçek model yerine kullanılan, kelime eşleşmesine dayalı sahte model."""
+"""A fake model for tests, based on word overlap."""
 
 import re
 import zlib

@@ -1,6 +1,6 @@
-"""Farklı parça boyutlarında aramanın doğru maddeyi bulma oranını ölçer.
+"""Measures how often retrieval finds the right article at different chunk sizes.
 
-Kullanım: python evaluate.py [belge.pdf sorular.json]
+Usage: python evaluate.py [document.pdf questions.json]
 """
 
 import json
@@ -8,12 +8,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-from asistan.models import Backend, FoundryBackend
-from asistan.rag import Assistant
-from asistan.store import Store
+from campuslex.models import Backend, FoundryBackend
+from campuslex.rag import Assistant
+from campuslex.store import Store
 
 EXAMPLES = Path(__file__).parent / "examples"
-SETTINGS = [(300, 50), (900, 150), (1800, 300)]  # (parça boyutu, örtüşme)
+SETTINGS = [(300, 50), (900, 150), (1800, 300)]  # (chunk size, overlap)
 
 
 def evaluate(backend: Backend, pdf: Path, questions: list[dict], max_chars: int, overlap: int) -> dict:
@@ -24,7 +24,7 @@ def evaluate(backend: Backend, pdf: Path, questions: list[dict], max_chars: int,
         known_scores, unknown_scores = [], []
         for item in questions:
             hits = assistant.search(item["question"])
-            if item["article"] is None:  # belgede cevabı olmayan soru
+            if item["article"] is None:  # question the document cannot answer
                 unknown_scores.append(hits[0].score)
                 continue
             answerable += 1
@@ -41,18 +41,18 @@ def evaluate(backend: Backend, pdf: Path, questions: list[dict], max_chars: int,
 
 
 def main() -> None:
-    pdf, questions_file = EXAMPLES / "ornek_yonerge.pdf", EXAMPLES / "sorular.json"
+    pdf, questions_file = EXAMPLES / "ornek_yonerge.pdf", EXAMPLES / "questions.json"
     if len(sys.argv) == 3:
         pdf, questions_file = Path(sys.argv[1]), Path(sys.argv[2])
     questions = json.loads(questions_file.read_text(encoding="utf-8"))
     backend = FoundryBackend()
 
-    print("| Parça boyutu | İlk sırada | İlk 4'te | En düşük skor (cevabı var) | En yüksek skor (cevabı yok) |")
+    print("| Chunk size | Ranked first | In top 4 | Lowest answerable score | Highest unanswerable score |")
     print("|---|---|---|---|---|")
     for max_chars, overlap in SETTINGS:
         r = evaluate(backend, pdf, questions, max_chars, overlap)
         print(
-            f"| {max_chars} | %{r['first'] * 100:.0f} | %{r['in_top'] * 100:.0f}"
+            f"| {max_chars} | {r['first']:.0%} | {r['in_top']:.0%}"
             f" | {r['lowest_known']:.2f} | {r['highest_unknown']:.2f} |"
         )
 

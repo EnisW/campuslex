@@ -1,7 +1,7 @@
 import pytest
 
-from asistan.chunker import chunk_pages
-from asistan.loader import Page
+from campuslex.chunker import chunk_pages
+from campuslex.loader import Page
 
 
 def test_splits_by_article_and_keeps_heading():

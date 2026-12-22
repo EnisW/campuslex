@@ -1,6 +1,6 @@
-"""Sohbet modellerini örnek sorularla karşılaştırır.
+"""Compares chat models on the sample questions.
 
-Kullanım: python compare_models.py qwen2.5-1.5b qwen2.5-7b
+Usage: python compare_models.py qwen2.5-1.5b qwen2.5-7b
 """
 
 import json
@@ -9,9 +9,9 @@ import tempfile
 import time
 from pathlib import Path
 
-from asistan.models import CHAT_MODEL, FoundryBackend
-from asistan.rag import NOT_FOUND, Assistant
-from asistan.store import Store
+from campuslex.models import CHAT_MODEL, FoundryBackend
+from campuslex.rag import NOT_FOUND, Assistant
+from campuslex.store import Store
 
 EXAMPLES = Path(__file__).parent / "examples"
 
@@ -23,7 +23,7 @@ def is_correct(text: str, expected: list[str] | None) -> bool:
 
 
 def compare(assistant: Assistant, questions: list[dict]) -> tuple[int, float]:
-    """Doğru cevap sayısını ve soru başına ortalama süreyi döndürür."""
+    """Returns the number of correct answers and the average seconds per question."""
     correct, started = 0, time.perf_counter()
     for item in questions:
         answer = assistant.ask(item["question"])
@@ -34,7 +34,7 @@ def compare(assistant: Assistant, questions: list[dict]) -> tuple[int, float]:
 
 
 def main() -> None:
-    questions = json.loads((EXAMPLES / "sorular.json").read_text(encoding="utf-8"))
+    questions = json.loads((EXAMPLES / "questions.json").read_text(encoding="utf-8"))
     pdf = EXAMPLES / "ornek_yonerge.pdf"
     aliases = sys.argv[1:] or [CHAT_MODEL]
     backend = FoundryBackend(aliases[0])
@@ -47,8 +47,8 @@ def main() -> None:
                 backend.use_chat_model(alias)
             print(f"\n## {alias}")
             correct, seconds = compare(assistant, questions)
-            summary.append(f"| {alias} | {correct}/{len(questions)} | {seconds:.1f} sn |")
-    print("\n| Model | Doğru | Soru başına süre |\n|---|---|---|")
+            summary.append(f"| {alias} | {correct}/{len(questions)} | {seconds:.1f} s |")
+    print("\n| Model | Correct | Time per question |\n|---|---|---|")
     print("\n".join(summary))
 
 

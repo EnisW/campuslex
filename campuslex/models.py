@@ -1,6 +1,6 @@
-"""Foundry Local ile bilgisayarda çalışan embedding ve sohbet modelleri.
+"""Embedding and chat models running on this machine with Foundry Local.
 
-Kullanılabilir modelleri listelemek için: python -m asistan.models
+List the available models with: python -m campuslex.models
 """
 
 import os
@@ -28,7 +28,7 @@ EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "qwen3-embedding-0.6b")
 CHAT_MODEL = os.getenv("CHAT_MODEL", "qwen2.5-7b")
 BATCH_SIZE = 16
 
-# Qwen3 embedding modelleri, soruların başına görev tanımı eklenmesini önerir.
+# Qwen3 embedding models recommend prefixing queries with a task description.
 QUERY_PREFIX = "Instruct: Find the regulation article that answers the question\nQuery: "
 
 
@@ -42,17 +42,17 @@ class Backend(Protocol):
 
 def get_manager() -> FoundryLocalManager:
     if FoundryLocalManager.instance is None:
-        FoundryLocalManager.initialize(Configuration(app_name="yonetmelik_asistani"))
+        FoundryLocalManager.initialize(Configuration(app_name="campuslex"))
         try:
-            # WebGPU, farklı marka ekran kartlarında ek kurulum istemeden çalışır.
+            # WebGPU works across GPU vendors without extra installation.
             FoundryLocalManager.instance.download_and_register_eps(["WebGpuExecutionProvider"])
         except FoundryLocalException as error:
-            print(f"Ekran kartı desteği kurulamadı, işlemci kullanılacak: {error}")
+            print(f"GPU support is unavailable, falling back to CPU: {error}")
     return FoundryLocalManager.instance
 
 
 def response_text(items: Iterable[Item]) -> str:
-    """Cevap düz metin ya da metin parçaları içeren bir mesaj olarak gelebilir."""
+    """An answer can arrive as plain text or as a message made of text parts."""
     parts = []
     for item in items:
         parts += item.parts if isinstance(item, MessageItem) else [item]
@@ -77,10 +77,10 @@ class FoundryBackend:
         model = get_manager().catalog.get_model(alias)
         if model is None:
             raise RuntimeError(
-                f"'{alias}' modeli bulunamadı. Listeyi görmek için: python -m asistan.models"
+                f"'{alias}' was not found. List the models with: python -m campuslex.models"
             )
         if not model.is_cached:
-            print(f"{alias} indiriliyor...", flush=True)
+            print(f"{alias} is downloading...", flush=True)
             model.download()
         model.load()
         return model
@@ -107,7 +107,7 @@ class FoundryBackend:
         return self._embed([QUERY_PREFIX + text])[0]
 
     def chat(self, system: str, user: str) -> str:
-        # Her soru için yeni oturum: önceki cevaplar yeni cevabı etkilemesin.
+        # Use a new session per question so earlier answers cannot affect this one.
         with ChatSession(self._chat) as session:
             session.set_options(
                 RequestOptions(search=SearchOptions(temperature=0.0, max_output_tokens=400))
@@ -118,7 +118,7 @@ class FoundryBackend:
                 with session.process_request(request) as response:
                     text = response_text(response)
         if not text:
-            raise RuntimeError("Model boş cevap döndürdü.")
+            raise RuntimeError("The model returned an empty answer.")
         return text
 
 

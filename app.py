@@ -1,16 +1,16 @@
-"""Streamlit arayüzü. Çalıştırmak için: streamlit run app.py"""
+"""Streamlit interface. Run with: streamlit run app.py"""
 
 from pathlib import Path
 
 import streamlit as st
 
-from asistan import models
-from asistan.rag import Assistant, label
-from asistan.store import Store
+from campuslex import models
+from campuslex.rag import Assistant, label
+from campuslex.store import Store
 
-DATABASE = Path(__file__).parent / "data" / "asistan.db"
+DATABASE = Path(__file__).parent / "data" / "campuslex.db"
 
-st.set_page_config(page_title="Yönetmelik Asistanı", page_icon="📘")
+st.set_page_config(page_title="CampusLex", page_icon="📘")
 
 
 @st.cache_resource(show_spinner="Modeller hazırlanıyor. İlk açılışta indirme birkaç dakika sürebilir.")
@@ -28,8 +28,8 @@ def show_message(message: dict) -> None:
                     st.text(text)
 
 
-st.title("Yönetmelik Asistanı")
-st.caption("Belgelerin bilgisayarından çıkmaz. Önemli kararlarda kaynak maddeyi kendin de oku.")
+st.title("CampusLex")
+st.caption("Yönetmeliğe sor, maddesiyle cevap al. Belgelerin bilgisayarından çıkmaz. Önemli kararlarda kaynak maddeyi kendin de oku.")
 
 assistant = load_assistant()
 messages = st.session_state.setdefault("messages", [])
@@ -45,7 +45,7 @@ with st.sidebar:
                 with st.spinner(f"{file.name} işleniyor"):
                     added = assistant.add_pdf(file.name, file.getvalue())
                 st.success(f"{file.name} eklendi." if added else f"{file.name} zaten ekli.")
-            except Exception as error:  # bozuk bir PDF diğerlerini engellemesin
+            except Exception as error:  # one broken PDF should not block the others
                 st.error(f"{file.name} eklenemedi: {error}")
 
     documents = assistant.store.documents()
@@ -74,5 +74,5 @@ if question:
         "sources": [(label(hit), hit.chunk.text) for hit in answer.sources],
     }
     show_message(answered)
-    # İkisini birlikte kaydet: yarıda kesilen soru geçmişte yanıtsız kalmasın.
+    # Save both together so an interrupted question is not left unanswered.
     messages += [asked, answered]

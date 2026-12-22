@@ -1,6 +1,6 @@
 from foundry_local_sdk import MessageItem, TextItem, TextItemType
 
-from asistan.models import response_text
+from campuslex.models import response_text
 
 
 def test_reads_text_inside_message():

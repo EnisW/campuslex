@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from asistan.rag import MARKER, NOT_FOUND, Assistant, label
-from asistan.store import Store
+from campuslex.rag import MARKER, NOT_FOUND, Assistant, label
+from campuslex.store import Store
 from evaluate import evaluate
 from tests.fakes import FakeBackend
 
@@ -47,6 +47,6 @@ def test_model_saying_not_found_shows_no_sources(assistant, reply):
 
 
 def test_evaluation_runs_on_sample_questions():
-    questions = json.loads((EXAMPLES / "sorular.json").read_text(encoding="utf-8"))
+    questions = json.loads((EXAMPLES / "questions.json").read_text(encoding="utf-8"))
     result = evaluate(FakeBackend(), PDF, questions, 900, 150)
     assert 0 <= result["first"] <= result["in_top"] <= 1

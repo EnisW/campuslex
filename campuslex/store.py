@@ -1,4 +1,4 @@
-"""Parçaları ve embedding'leri SQLite'ta saklar, benzerliğe göre arar."""
+"""Stores chunks and embeddings in SQLite and searches them by similarity."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from asistan.chunker import Chunk
+from campuslex.chunker import Chunk
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS chunks (
 class Hit:
     document: str
     chunk: Chunk
-    score: float  # kosinüs benzerliği, 1'e yakın = anlamca yakın
+    score: float  # cosine similarity, closer to 1 means closer in meaning
 
 
 class Store:
@@ -63,7 +63,7 @@ class Store:
 
     def add(self, name: str, digest: str, chunks: list[Chunk], vectors: np.ndarray) -> None:
         if len(chunks) != len(vectors):
-            raise ValueError("Her parça için bir embedding olmalı.")
+            raise ValueError("Each chunk needs exactly one embedding.")
         vectors = _normalize(vectors)
         with self._connect() as db:
             document_id = db.execute(
@@ -90,7 +90,7 @@ class Store:
             ).fetchall()
         if not rows:
             return []
-        # Vektörler normalize edildiği için iç çarpım kosinüs benzerliğine eşittir.
+        # Vectors are normalized, so the dot product equals cosine similarity.
         matrix = np.stack([np.frombuffer(row[5], dtype=np.float32) for row in rows])
         scores = matrix @ _normalize(query.reshape(1, -1))[0]
         best = np.argsort(-scores)[:limit]

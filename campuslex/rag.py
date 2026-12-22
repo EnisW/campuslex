@@ -1,16 +1,17 @@
-"""Belge ekleme ve soru yanıtlama akışı (RAG)."""
+"""Document indexing and question answering (RAG)."""
 
 import hashlib
 from dataclasses import dataclass
 
-from asistan.chunker import chunk_pages
-from asistan.loader import read_pdf
-from asistan.models import Backend
-from asistan.store import Hit, Store
+from campuslex.chunker import chunk_pages
+from campuslex.loader import read_pdf
+from campuslex.models import Backend
+from campuslex.store import Hit, Store
 
 NOT_FOUND = "Bu bilgi yüklediğin belgelerde bulunamadı."
 MARKER = "BULUNAMADI"
 
+# Documents, questions and answers are in Turkish, so the prompt is too.
 SYSTEM_PROMPT = f"""Üniversite yönetmelikleri hakkında soruları yanıtlayan bir asistansın.
 Soruyu verilen kaynaklara dayanarak bir veya iki Türkçe cümleyle yanıtla.
 Sayıları ve koşulları kaynakta yazdığı gibi aktar, kaynakta olmayan bilgi ekleme.
@@ -41,7 +42,7 @@ class Assistant:
         self.min_score = min_score
 
     def add_pdf(self, name: str, data: bytes) -> bool:
-        """Belgeyi ekler. Aynı dosya daha önce eklendiyse False döner."""
+        """Adds a document. Returns False if the same file was already added."""
         digest = hashlib.sha256(data).hexdigest()
         if self.store.has(digest):
             return False

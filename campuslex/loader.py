@@ -1,4 +1,4 @@
-"""PDF dosyasını sayfa sayfa düz metne çevirir."""
+"""Extracts plain text from a PDF, page by page."""
 
 import io
 import re
@@ -10,13 +10,13 @@ from pypdf import PdfReader
 
 @dataclass(frozen=True)
 class Page:
-    number: int  # 1'den başlar, kaynak gösterirken kullanılır
+    number: int  # starts at 1, used in citations
     text: str
 
 
 def clean(text: str) -> str:
     text = unicodedata.normalize("NFC", text)
-    text = re.sub(r"(\w)-\n(\w)", r"\1\2", text)  # satır sonunda bölünen kelimeler
+    text = re.sub(r"(\w)-\n(\w)", r"\1\2", text)  # words hyphenated across lines
     text = re.sub(r"[ \t\u00a0]+", " ", text)
     text = re.sub(r" ?\n ?", "\n", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()

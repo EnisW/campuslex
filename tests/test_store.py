@@ -1,7 +1,7 @@
 import numpy as np
 
-from asistan.chunker import Chunk
-from asistan.store import Store
+from campuslex.chunker import Chunk
+from campuslex.store import Store
 
 
 def test_returns_closest_chunk_first_and_deletes_with_document(tmp_path):
