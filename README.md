@@ -56,6 +56,8 @@ python evaluate.py
 
 `pytest` sahte bir modelle çalışır, indirme gerektirmez. `evaluate.py` gerçek embedding modeliyle farklı parça boyutlarını karşılaştırır: doğru madde kaç soruda ilk sırada, kaçında ilk 4'te geliyor? Kendi belgen için: `python evaluate.py belge.pdf sorular.json`
 
+`python compare_models.py MODEL [MODEL ...]` ise sohbet modellerini aynı sorularla dener: beklenen bilgi cevapta geçiyor mu, cevabı olmayan soruda model bunu söylüyor mu?
+
 ## Tasarım kararları
 
 - **Madde bazlı bölme:** Sabit uzunlukta bölmek iki farklı kuralı aynı parçada karıştırabilir. Madde sınırı, kaynağı da net gösterir.
@@ -66,7 +68,7 @@ python evaluate.py
 
 - Taranmış (resim) PDF'ler okunmaz, OCR yoktur.
 - Küçük modeller hata yapabilir. Önemli kararlarda kaynak madde okunmalıdır.
-- Benzerlik eşiği (`min_score`) başlangıç değeridir. `evaluate.py` sonuçlarına göre ayarlanmalıdır.
+- Benzerlik eşiği (`min_score`), 12 soruluk örnek ölçüme göre seçildi. Kendi belgelerinde `evaluate.py` ile kontrol edilmelidir.
 
 ## Geliştirme notu
 
