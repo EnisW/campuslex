@@ -4,6 +4,7 @@ Kullanılabilir modelleri listelemek için: python -m asistan.models
 """
 
 import os
+from collections.abc import Iterable
 from typing import Protocol
 
 import numpy as np
@@ -13,12 +14,14 @@ from foundry_local_sdk import (
     EmbeddingsSession,
     FoundryLocalException,
     FoundryLocalManager,
+    Item,
     MessageItem,
     Request,
     RequestOptions,
     SearchOptions,
     TensorItem,
     TextItem,
+    TextItemType,
 )
 
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "qwen3-embedding-0.6b")
@@ -41,11 +44,23 @@ def get_manager() -> FoundryLocalManager:
     if FoundryLocalManager.instance is None:
         FoundryLocalManager.initialize(Configuration(app_name="yonetmelik_asistani"))
         try:
-            # Varsa ekran kartı desteğini kurar, yoksa modeller işlemcide çalışır.
-            FoundryLocalManager.instance.download_and_register_eps()
+            # WebGPU, farklı marka ekran kartlarında ek kurulum istemeden çalışır.
+            FoundryLocalManager.instance.download_and_register_eps(["WebGpuExecutionProvider"])
         except FoundryLocalException as error:
             print(f"Ekran kartı desteği kurulamadı, işlemci kullanılacak: {error}")
     return FoundryLocalManager.instance
+
+
+def response_text(items: Iterable[Item]) -> str:
+    """Cevap düz metin ya da metin parçaları içeren bir mesaj olarak gelebilir."""
+    parts = []
+    for item in items:
+        parts += item.parts if isinstance(item, MessageItem) else [item]
+    return "".join(
+        part.text
+        for part in parts
+        if isinstance(part, TextItem) and part.type != TextItemType.REASONING
+    ).strip()
 
 
 class FoundryBackend:
@@ -101,7 +116,10 @@ class FoundryBackend:
                 request.add_item(MessageItem.system(system))
                 request.add_item(MessageItem.user(user))
                 with session.process_request(request) as response:
-                    return "".join(i.text for i in response if isinstance(i, TextItem)).strip()
+                    text = response_text(response)
+        if not text:
+            raise RuntimeError("Model boş cevap döndürdü.")
+        return text
 
 
 if __name__ == "__main__":
