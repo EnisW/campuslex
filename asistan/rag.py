@@ -12,9 +12,9 @@ NOT_FOUND = "Bu bilgi yüklediğin belgelerde bulunamadı."
 MARKER = "BULUNAMADI"
 
 SYSTEM_PROMPT = f"""Üniversite yönetmelikleri hakkında soruları yanıtlayan bir asistansın.
-Yalnızca verilen kaynaklardaki bilgiyi kullan, tahmin yürütme.
-Kısa ve net bir Türkçe ile yanıtla.
-Cevap kaynaklarda yoksa yalnızca {MARKER} yaz."""
+Soruyu verilen kaynaklara dayanarak bir veya iki Türkçe cümleyle yanıtla.
+Sayıları ve koşulları kaynakta yazdığı gibi aktar, kaynakta olmayan bilgi ekleme.
+Yalnızca kaynakların hiçbiri soruyu yanıtlamıyorsa {MARKER} yaz."""
 
 
 @dataclass(frozen=True)
@@ -31,7 +31,7 @@ class Assistant:
         max_chars: int = 900,
         overlap: int = 150,
         limit: int = 4,
-        min_score: float = 0.35,
+        min_score: float = 0.48,
     ):
         self.store = store
         self.backend = backend
@@ -62,7 +62,7 @@ class Assistant:
             for number, hit in enumerate(hits, start=1)
         )
         text = self.backend.chat(SYSTEM_PROMPT, f"Kaynaklar:\n{context}\n\nSoru: {question}")
-        if not text or MARKER in text:
+        if not text or text.startswith(MARKER):
             return Answer(NOT_FOUND, [])
         return Answer(text, hits)
 

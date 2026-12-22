@@ -4,7 +4,6 @@ Kullanılabilir modelleri listelemek için: python -m asistan.models
 """
 
 import os
-from collections.abc import Callable
 from typing import Protocol
 
 import numpy as np
@@ -12,6 +11,7 @@ from foundry_local_sdk import (
     ChatSession,
     Configuration,
     EmbeddingsSession,
+    FoundryLocalException,
     FoundryLocalManager,
     MessageItem,
     Request,
@@ -40,23 +40,33 @@ class Backend(Protocol):
 def get_manager() -> FoundryLocalManager:
     if FoundryLocalManager.instance is None:
         FoundryLocalManager.initialize(Configuration(app_name="yonetmelik_asistani"))
+        try:
+            # Varsa ekran kartı desteğini kurar, yoksa modeller işlemcide çalışır.
+            FoundryLocalManager.instance.download_and_register_eps()
+        except FoundryLocalException as error:
+            print(f"Ekran kartı desteği kurulamadı, işlemci kullanılacak: {error}")
     return FoundryLocalManager.instance
 
 
 class FoundryBackend:
-    def __init__(self, on_progress: Callable[[str, float], None] = lambda name, percent: None):
-        self._embedding = self._load(EMBEDDING_MODEL, on_progress)
-        self._chat = self._load(CHAT_MODEL, on_progress)
+    def __init__(self, chat_model: str = CHAT_MODEL):
+        self._embedding = self._load(EMBEDDING_MODEL)
+        self._chat = self._load(chat_model)
+
+    def use_chat_model(self, alias: str) -> None:
+        self._chat.unload()
+        self._chat = self._load(alias)
 
     @staticmethod
-    def _load(alias: str, on_progress: Callable[[str, float], None]):
+    def _load(alias: str):
         model = get_manager().catalog.get_model(alias)
         if model is None:
             raise RuntimeError(
                 f"'{alias}' modeli bulunamadı. Listeyi görmek için: python -m asistan.models"
             )
         if not model.is_cached:
-            model.download(lambda percent: on_progress(alias, percent))
+            print(f"{alias} indiriliyor...", flush=True)
+            model.download()
         model.load()
         return model
 

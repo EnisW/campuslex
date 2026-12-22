@@ -64,15 +64,15 @@ for message in messages:
 
 question = st.chat_input("Örneğin: Staj en az kaç gün olmalı?", disabled=not documents)
 if question:
-    messages.append({"role": "user", "text": question})
-    show_message(messages[-1])
+    asked = {"role": "user", "text": question}
+    show_message(asked)
     with st.spinner("Belgelerde aranıyor"):
         answer = assistant.ask(question)
-    messages.append(
-        {
-            "role": "assistant",
-            "text": answer.text,
-            "sources": [(label(hit), hit.chunk.text) for hit in answer.sources],
-        }
-    )
-    show_message(messages[-1])
+    answered = {
+        "role": "assistant",
+        "text": answer.text,
+        "sources": [(label(hit), hit.chunk.text) for hit in answer.sources],
+    }
+    show_message(answered)
+    # İkisini birlikte kaydet: yarıda kesilen soru geçmişte yanıtsız kalmasın.
+    messages += [asked, answered]
