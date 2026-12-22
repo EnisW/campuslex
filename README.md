@@ -4,6 +4,8 @@
 
 > **In English:** A local RAG assistant for Turkish university regulations. It splits PDFs by legal article, retrieves relevant passages with embeddings, and answers with article and page citations. Built with Python, Foundry Local, SQLite and Streamlit.
 
+![Uygulama, staj süresi sorusunu MADDE 4'ü kaynak göstererek yanıtlıyor](docs/ekran.jpg)
+
 ## Neden?
 
 "Staj en az kaç gün?" gibi basit bir sorunun cevabı çoğu zaman onlarca sayfalık bir PDF'in içindedir. Genel amaçlı bir sohbet botu ise üniversitenin kuralını bilmeden tahmin yürütebilir. Bu proje cevabı yalnızca yüklenen belgede arar, bulamazsa bunu söylemeye çalışır.
@@ -24,7 +26,7 @@ flowchart LR
 
 ## Kurulum
 
-Python 3.11 - 3.14 ve en az 8 GB RAM gerekir.
+Python 3.11 - 3.14 gerekir. 16 GB RAM ve RTX 3060 ekran kartlı bir Windows bilgisayarda denendi. Uygun ekran kartı varsa WebGPU kullanılır, yoksa modeller işlemcide daha yavaş çalışır.
 
 ```bash
 python -m venv .venv
@@ -41,7 +43,7 @@ streamlit run app.py
 
 | Değişken | Varsayılan |
 |---|---|
-| `CHAT_MODEL` | `qwen2.5-1.5b` |
+| `CHAT_MODEL` | `qwen2.5-7b` |
 | `EMBEDDING_MODEL` | `qwen3-embedding-0.6b` |
 
 Embedding modelini değiştirirsen `data/` klasörünü silip belgeleri yeniden ekle.
@@ -57,6 +59,21 @@ python evaluate.py
 `pytest` sahte bir modelle çalışır, indirme gerektirmez. `evaluate.py` gerçek embedding modeliyle farklı parça boyutlarını karşılaştırır: doğru madde kaç soruda ilk sırada, kaçında ilk 4'te geliyor? Kendi belgen için: `python evaluate.py belge.pdf sorular.json`
 
 `python compare_models.py MODEL [MODEL ...]` ise sohbet modellerini aynı sorularla dener: beklenen bilgi cevapta geçiyor mu, cevabı olmayan soruda model bunu söylüyor mu?
+
+### Sonuçlar
+
+`examples/` içindeki kurgusal yönerge ve 12 soruyla (9'unun cevabı belgede var, 3'ünün yok) ölçüldü:
+
+| Sohbet modeli | Beklenen cevap | Soru başına süre |
+|---|---|---|
+| `qwen2.5-1.5b` | 5/12 | 10,4 sn |
+| `qwen2.5-7b` | **11/12** | 2,5 sn |
+
+- Arama, cevabı olan 9 sorunun 7'sinde doğru maddeyi ilk sırada, hepsinde ilk 4'te getirdi.
+- 7B model, itiraz süreci sorusunda (MADDE 10) cevabı bulamadı.
+- Üç parça boyutu (300, 900, 1800) aynı sonucu verdi, çünkü örnekteki maddeler zaten kısa.
+
+Bu küçük bir ölçümdür, eşik de aynı sorularla seçilmiştir. Gerçek yönetmeliklerdeki başarıyı göstermez.
 
 ## Tasarım kararları
 
