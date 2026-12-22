@@ -1,4 +1,4 @@
 foundry-local-sdk>=2.5,<3
 numpy>=1.26
 pypdf>=5.0
-streamlit>=1.40
+streamlit>=1.50

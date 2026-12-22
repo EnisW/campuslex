@@ -50,9 +50,9 @@ with st.sidebar:
 
     documents = assistant.store.documents()
     for document_id, name in documents:
-        left, right = st.columns([4, 1])
+        left, right = st.columns([2, 1])
         left.write(name)
-        if right.button("Sil", key=f"delete-{document_id}"):
+        if right.button("Sil", key=f"delete-{document_id}", width="stretch"):
             assistant.store.delete(document_id)
             st.rerun()
 
