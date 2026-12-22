@@ -1,0 +1,78 @@
+"""Streamlit arayüzü. Çalıştırmak için: streamlit run app.py"""
+
+from pathlib import Path
+
+import streamlit as st
+
+from asistan import models
+from asistan.rag import Assistant, label
+from asistan.store import Store
+
+DATABASE = Path(__file__).parent / "data" / "asistan.db"
+
+st.set_page_config(page_title="Yönetmelik Asistanı", page_icon="📘")
+
+
+@st.cache_resource(show_spinner="Modeller hazırlanıyor. İlk açılışta indirme birkaç dakika sürebilir.")
+def load_assistant() -> Assistant:
+    return Assistant(Store(DATABASE), models.FoundryBackend())
+
+
+def show_message(message: dict) -> None:
+    with st.chat_message(message["role"]):
+        st.write(message["text"])
+        if message.get("sources"):
+            with st.expander("Kaynaklar"):
+                for title, text in message["sources"]:
+                    st.markdown(f"**{title}**")
+                    st.text(text)
+
+
+st.title("Yönetmelik Asistanı")
+st.caption("Belgelerin bilgisayarından çıkmaz. Önemli kararlarda kaynak maddeyi kendin de oku.")
+
+assistant = load_assistant()
+messages = st.session_state.setdefault("messages", [])
+
+with st.sidebar:
+    st.header("Belgeler")
+    with st.form("upload", clear_on_submit=True):
+        files = st.file_uploader("PDF seç", type="pdf", accept_multiple_files=True)
+        submitted = st.form_submit_button("Belgeleri ekle")
+    if submitted:
+        for file in files:
+            try:
+                with st.spinner(f"{file.name} işleniyor"):
+                    added = assistant.add_pdf(file.name, file.getvalue())
+                st.success(f"{file.name} eklendi." if added else f"{file.name} zaten ekli.")
+            except Exception as error:  # bozuk bir PDF diğerlerini engellemesin
+                st.error(f"{file.name} eklenemedi: {error}")
+
+    documents = assistant.store.documents()
+    for document_id, name in documents:
+        left, right = st.columns([4, 1])
+        left.write(name)
+        if right.button("Sil", key=f"delete-{document_id}"):
+            assistant.store.delete(document_id)
+            st.rerun()
+
+if not documents:
+    st.info("Başlamak için soldan bir yönetmelik PDF'i ekle.")
+
+for message in messages:
+    show_message(message)
+
+question = st.chat_input("Örneğin: Staj en az kaç gün olmalı?", disabled=not documents)
+if question:
+    messages.append({"role": "user", "text": question})
+    show_message(messages[-1])
+    with st.spinner("Belgelerde aranıyor"):
+        answer = assistant.ask(question)
+    messages.append(
+        {
+            "role": "assistant",
+            "text": answer.text,
+            "sources": [(label(hit), hit.chunk.text) for hit in answer.sources],
+        }
+    )
+    show_message(messages[-1])
