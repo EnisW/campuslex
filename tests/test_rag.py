@@ -38,8 +38,9 @@ def test_unrelated_question_does_not_reach_the_model(assistant):
     assert assistant.backend.prompts == []
 
 
-def test_model_saying_not_found_shows_no_sources(assistant):
-    assistant.backend.reply = f"{MARKER}."
+@pytest.mark.parametrize("reply", [f"{MARKER}.", f"Kaynaklarda belirtilmiyor. {MARKER}"])
+def test_model_saying_not_found_shows_no_sources(assistant, reply):
+    assistant.backend.reply = reply
     answer = assistant.ask("Staj süresi")
     assert answer.text == NOT_FOUND
     assert answer.sources == []

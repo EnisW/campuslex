@@ -25,7 +25,7 @@ from foundry_local_sdk import (
 )
 
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "qwen3-embedding-0.6b")
-CHAT_MODEL = os.getenv("CHAT_MODEL", "qwen2.5-1.5b")
+CHAT_MODEL = os.getenv("CHAT_MODEL", "qwen2.5-7b")
 BATCH_SIZE = 16
 
 # Qwen3 embedding modelleri, soruların başına görev tanımı eklenmesini önerir.

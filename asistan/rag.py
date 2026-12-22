@@ -62,7 +62,7 @@ class Assistant:
             for number, hit in enumerate(hits, start=1)
         )
         text = self.backend.chat(SYSTEM_PROMPT, f"Kaynaklar:\n{context}\n\nSoru: {question}")
-        if text.startswith(MARKER):
+        if text.startswith(MARKER) or text.rstrip(" .").endswith(MARKER):
             return Answer(NOT_FOUND, [])
         return Answer(text, hits)
 
